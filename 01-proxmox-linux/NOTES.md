@@ -10,9 +10,7 @@ Sekcje oznaczone `TODO` są do uzupełnienia albo do sprawdzenia
 ## Krok 1: stan początkowy (2026-12-25)
 
 **Sprzęt:** Dell Precision T7500, Xeon X5670 (6 rdzeni / 12 wątków), 48 GB DDR3
-
 **System:** Proxmox VE 9.3.1, kernel 7.0.14-30-pve, repo no-subscription
-
 **Dyski**
 
 | Dysk | Model | Rola | SMART |
@@ -64,16 +62,15 @@ dmesg | grep -iE 'kvm|vmx'
 
 ## Krok 3: pobór prądu i zdalne włączanie (2026-12-26)
 
-- Pobór: ok. 120 W przy lekkiej pracy, 210 W podczas Memtesta
-- Koszt: ok. 7 zł/mies. przy 4 h dziennie i 120 W (stawka nocna 0,4873 zł/kWh)
+- Pobór: ok. 111 - 120 W przy lekkiej pracy, 210 W podczas Memtesta
+- Koszt: ok. 7 zł/mies. przy 4 h dziennie i 115 W (stawka nocna 0,4873 zł/kWh)
 - Wake-on-LAN włączony w BIOS-ie: Remote Wake Up → Enable
 - Karta sieciowa gotowa na Wake-on-LAN: `ethtool nic0 | grep -i wake` → `Wake-on: g`
-- TODO: Low Power Mode w BIOS-ie ma być wyłączone, potem test włączenia serwera z PC
 
 ## Krok 4: SSD na maszyny wirtualne (2026-12-26)
 
-- Storage `ssd` zmieniony ze zwykłego LVM na LVM-thin, pula `data` ok. 434 GB, 5% grupy zostawione wolne
-- `KubeLab1` przeniesiony na SSD: węzeł `Ready`, wszystkie pody działają. TRIM włączony (`discard=on` i `fstrim.timer` w maszynie)
+- Storage `ssd` zmieniony ze zwykłego LVM na LVM-thin, pula `data` ok. 440 GB, 5% grupy zostawione wolne
+- `KubeLab1` przeniesiony na SSD; węzeł `Ready`, wszystkie pody działaja
 - Stara kopia dysku zostaje na HDD jako `unused0`. TODO: usunąć po kilku dniach poprawnej pracy
 
 ```bash
@@ -85,15 +82,44 @@ qm disk move 100 scsi0 ssd
 qm set 100 --scsi0 ssd:vm-100-disk-0,iothread=1,discard=on,ssd=1
 ```
 
+## Krok 5: sieć labu (2026-12-26)
+
+- `vmbr0` (`192.168.1.0/24`) bez zmian: Proxmox i `KubeLab1`
+- Nowy `vmbr1` (`10.10.10.0/24`), tylko wewnątrz serwera, Proxmox ma w nim `10.10.10.1`. Konfiguracja: [vmbr1.conf]
+- Maszyny w labie mają nadany internet przez NAT, a nowe połączenia z labu do sieci domowej i do samego Proxmoxa są blokowane
+- Plan adresów: `.1` Proxmox, `.10` kontroler domeny, `.20` Docker, `.30` Wazuh, `.100–.199` DHCP
+- Maszyny w labie potrzebują zewnętrznego DNS (np. `1.1.1.1`), ping do `10.10.10.1` celowo nie działa
+- Router: Orange FunBox 6, DHCP rozdaje `192.168.1.10–150`, więc stały adres serwera `192.168.1.200` nie koliduje
+- Ostrzeżenie `bridge-fd: value of out range "0"` można zignorować, `vmbr0` ma tę samą wartość od instalacji
+- TODO: `KubeLab1` ma `192.168.1.32` z DHCP, ustawić stały adres
+- TODO: sprawdzić izolację z pierwszej maszyny w `vmbr1`
+
+```bash
+cp -a /etc/network/interfaces /root/interfaces.bak
+cat /root/vmbr1.conf >> /etc/network/interfaces   # tylko raz
+ifreload -a -s   # sprawdzenie składni
+ifreload -a
+
+# weryfikacja
+ip -br a
+sysctl net.ipv4.ip_forward
+iptables -S | grep vmbr1
+iptables -t nat -S | grep 10.10.10
+```
+
 ## Decyzje
 
-- **Bez lokalnego LLM**, bo X5670 nie ma AVX.
-- **VT-d bez zmian**, bo nie planuję przekazywania urządzeń do VM.
-- **Aktualizacja przez SSH, nie przez panel**, ponieważ restart panelu może przerwać sesję.
-- **SMT zostaje włączone mimo L1TF (CVE-2018-3646)**, bo uruchamiam tylko własne VM, a wyłączenie zabrałoby połowę dostępnych wątków.
-- **LVM-thin zamiast zwykłego LVM na SSD**, bo daje snapshoty i szybkie klonowanie z szablonu.
-- **5% grupy `ssd` wolne**, bo przepełniona pula może uszkodzić maszyny, a zapas pozwala ją powiększyć.
-- **Serwer włączany tylko na czas nauki, bez wymiany sprzętu**, bo przy kilku godzinach dziennie oszczędność byłaby minimalna.
+- **Bez lokalnego LLM**, bo X5670 nie ma AVX
+- **VT-d bez zmian**, bo nie planuję przekazywania urządzeń do VM
+- **Aktualizacja przez SSH, nie przez panel**, ponieważ restart panelu może przerwać sesję
+- **SMT zostaje włączone mimo L1TF (CVE-2018-3646)**, bo uruchamiam tylko własne VM, a wyłączenie zabrałoby połowę dostępnych wątków
+- **LVM-thin zamiast zwykłego LVM na SSD**, bo daje snapshoty i szybkie klonowanie z szablonu
+- **5% grupy `ssd` wolne**, bo przepełniona pula może uszkodzić maszyny, a zapas pozwala ją powiększyć
+- **Osobna sieć na lab**, bo własny DHCP i symulacje ataków nie mogą wpływać na sieć domową
+- **Bridge zamiast VLAN-u**, bo nie wymaga zarządzalnego switcha
+- **NAT na Proxmoxie**, bo na routerze nic nie trzeba zmieniać ani otwierać
+- **IPv6 wyłączone na `vmbr1`**, bo reguły iptables dotyczą tylko IPv4 i lab mógłby je ominąć
+- **Brak ambicji co do wymiany sprzętu**, ponieważ przy kilku godzinach dziennie użytku oszczędność byłaby minimalna
 
 ## Problemy i rozwiązania
 
@@ -118,15 +144,15 @@ qm set 100 --scsi0 ssd:vm-100-disk-0,iothread=1,discard=on,ssd=1
 - **Trop:** według instrukcji serwisowej T7500 stałe światło diod 3 i 4 podczas startu oznacza konfigurację pamięci albo jej awarię
 - **Przyczyna:** nieustalona
 - **Do sprawdzenia:**
-  - [x] czy problem wraca po wymianie baterii CMOS: tak, nadal czasami
-  - [x] błędy pamięci w logach z bieżącego startu: brak, sterownik `i7core_edac` załadowany, nie nie wyklucza to problemu, bo diody świecą przed startem systemu.
-  - [x] błędy sprzętowe w logach z poprzednich startów (`journalctl | grep -iE 'hardware error|machine check'`): brak
-  - [x] system widzi wszystkie kości: 6 × 8 GB, sloty DIMM 1–6, ECC (`dmidecode -t memory`)
-  - [x] wyjęcie i ponowne włożenie kości RAM: nie pomogło, diody nadal czasami się świecą
-  - [x] pełny test Memtest86+ (noc 25/26.12): zaliczony, 0 błędów
-  - [ ] czy serwer się zawiesza, czy diody tylko świecą przez chwilę; start zimny czy restart
-  - [x] wersja BIOS-u: A16 (`dmidecode -s bios-version`)
-  - [ ] start z połową kości, potem z drugą połową
+  x czy problem wraca po wymianie baterii CMOS: tak, nadal czasami
+  x błędy pamięci w logach z bieżącego startu: brak, sterownik `i7core_edac` załadowany, nie nie wyklucza to problemu, bo diody świecą przed startem systemu.
+  x błędy sprzętowe w logach z poprzednich startów (`journalctl | grep -iE 'hardware error|machine check'`): brak
+  x system widzi wszystkie kości: 6 × 8 GB, sloty DIMM 1–6, ECC (`dmidecode -t memory`)
+  x wyjęcie i ponowne włożenie kości RAM: nie pomogło, diody nadal czasami się świecą
+  x pełny test Memtest86+ (noc 25/26.12): zaliczony, 0 błędów
+  x czy serwer się zawiesza, czy diody tylko świecą przez chwilę; start zimny czy restart - restart i zminy start
+  x wersja BIOS-u: A16 (`dmidecode -s bios-version`)
+  x start z połową kości, potem z drugą połową - problem nadal istnieje
 
 ### Zły zegar po starcie - solved
 
@@ -149,23 +175,3 @@ qm set 100 --scsi0 ssd:vm-100-disk-0,iothread=1,discard=on,ssd=1
 - **Przyczyna:** Debian nie dodaje użytkownika do grupy `sudo`, jeśli przy instalacji ustawiono hasło roota
 - **Poprawka:** `usermod -aG sudo user` jako root, potem ponowne logowanie
 - **Weryfikacja:** `sudo k3s kubectl get nodes` działa
-
-## Sieć labu - propozycja, niewdrożona
-
-- `vmbr0` (`192.168.1.0/24`) bez zmian: Proxmox i `KubeLab1`
-- nowy `vmbr1` (`10.10.10.0/24`) tylko wewnątrz serwera, internet przez NAT, blokada ruchu do sieci domowej
-- Dlaczego: póżniejszy plan własnego DHCP i symulacji ataków nie mogą wpływać na sieć domową
-- Router: Orange FunBox 6
-- `KubeLab1` ma `192.168.1.32` z DHCP. TODO: ustawić stały adres
-- DHCP na routerze rozdaje `192.168.1.10–150`, więc stały adres serwera `192.168.1.200` nie koliduje
-
-## Checklist
-
-- [ ] README etapu wg szablonu, z sekcją „Problemy i rozwiązania”
-- [ ] Schemat w `docs/` i link do niego w README
-- [ ] Pliki konfiguracyjne i skrypty w repo
-- [ ] Skan `gitleaks` bez znalezisk, `.env` w `.gitignore`
-- [ ] Zrzuty ekranu efektów, z zamazanymi danymi
-- [ ] Główne README repo zaktualizowane
-- [ ] Wpis w CV i ewentualnie post na LinkedIn
-- [ ] 2–3 zdania na rozmowę: co zbudowałem, jaki problem rozwiązałem
