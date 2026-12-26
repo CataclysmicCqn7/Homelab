@@ -137,6 +137,21 @@ qm set 110 --ipconfig0 ip=10.10.10.50/24,gw=10.10.10.1
 qm start 110
 ```
 
+## Krok 8: hardening maszyn w labie (2026-12-26)
+
+Skrypt: [bootstrap.sh](bootstrap.sh)
+
+| Ustawienie na `test1` | Przed | Po |
+|---|---|---|
+| logowanie roota przez SSH | tylko kluczem | wyłączone |
+| logowanie hasłem | wyłączone (obraz Ubuntu) | wyłączone |
+| X11 forwarding | włączony | wyłączony |
+| port 22 | otwarty dla wszystkich | tylko z `10.10.10.1` (Proxmox) |
+| `ufw` | wyłączony | aktywny, ruch przychodzący domyślnie blokowany |
+
+- Sprawdzenie: `sudo sshd -T`, `sudo ufw status verbose`
+- Automatyczne poprawki bezpieczeństwa: `unattended-upgrades`
+
 ## Decyzje
 
 - **Bez lokalnego LLM**, bo X5670 nie ma AVX
@@ -151,6 +166,8 @@ qm start 110
 - **IPv6 wyłączone na `vmbr1`**, bo reguły iptables dotyczą tylko IPv4
 - **Szablon z cloud-init zamiast instalacji z ISO**
 - **Klucz SSH zamiast hasła**
+- **SSH w labie tylko z Proxmoxa**, bo przejęta maszyna nie zaloguje się wtedy na sąsiednie
+- **`fail2ban` na Proxmoxie, a nie na maszynach w labie**, bo tam hasła są wyłączone, a wszystkie połączenia przychodzą z `10.10.10.1`, więc blokada odcięłaby mnie samego
 - **Brak ambicji co do wymiany sprzętu** przy kilku godzinach dziennie użytku oszczędność byłaby minimalna
 
 ## Problemy i rozwiązania
