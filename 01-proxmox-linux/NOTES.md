@@ -147,10 +147,29 @@ Skrypt: [bootstrap.sh](bootstrap.sh)
 | logowanie hasłem | wyłączone (obraz Ubuntu) | wyłączone |
 | X11 forwarding | włączony | wyłączony |
 | port 22 | otwarty dla wszystkich | tylko z `10.10.10.1` (Proxmox) |
-| `ufw` | wyłączony | aktywny, ruch przychodzący domyślnie blokowany |
+| `ufw` | wyłączony | aktywny, ruch przychodzący domyslnie blokowany |
 
 - Sprawdzenie: `sudo sshd -T`, `sudo ufw status verbose`
 - Automatyczne poprawki bezpieczeństwa: `unattended-upgrades`
+- `qemu-guest-agent` działa: `qm agent 110 ping`
+
+## Krok 9: hardening Proxmoxa (w trakcie)
+
+- Zrobione: konto `mikolaj` z kluczem SSH i `sudo`, przejście do labu działa: `ssh -J mikolaj@192.168.1.200 mikolaj@10.10.10.50`
+- Porty widoczne z sieci domowej „przed”: 22, 111, 3128, 8006
+- TODO: po starcie serwera sprawdzić, czy `vmbr1` i reguły wróciły: `ip -br a`, `iptables -S | grep vmbr1`
+- TODO: wyłączyć roota i hasła w SSH
+- TODO: wyłączyć `rpcbind` (port 111)
+- TODO: `fail2ban` dla SSH i panelu
+- TODO: 2FA do panelu
+
+## Zostało w etapie 1
+
+ * dokończyć krok 9
+ * stały adres dla `KubeLab1`
+ * zdalny dostęp przez Tailscale
+ * backupy z testem odtworzenia, najważniejsze także poza serwerem
+ * README, schemat w `docs/`, skan `gitleaks`
 
 ## Decyzje
 
@@ -159,7 +178,7 @@ Skrypt: [bootstrap.sh](bootstrap.sh)
 - **Aktualizacja przez SSH, nie przez panel**, ponieważ restart panelu może przerwać sesję
 - **SMT zostaje włączone mimo L1TF (CVE-2018-3646)**, uruchamiam tylko własne VM'y, a wyłączenie zabrałoby połowę wątków
 - **LVM-thin zamiast zwykłego LVM na SSD** daje snapshoty i szybkie klonowanie z szablonu
-- **5% grupy `ssd` wolne** - przepełniona pula może uszkodzić maszyny, a zapas pozwala ją powiększyć
+- **5% grupy `ssd` wolne** - przepełniona pula może uszkodzić maszyny
 - **Osobna sieć na lab**, bo własny DHCP i symulacje ataków nie mogą wpływać na sieć główną
 - **Bridge zamiast VLAN-u**
 - **NAT na Proxmoxie**
@@ -167,7 +186,6 @@ Skrypt: [bootstrap.sh](bootstrap.sh)
 - **Szablon z cloud-init zamiast instalacji z ISO**
 - **Klucz SSH zamiast hasła**
 - **SSH w labie tylko z Proxmoxa**, bo przejęta maszyna nie zaloguje się wtedy na sąsiednie
-- **`fail2ban` na Proxmoxie, a nie na maszynach w labie**, bo tam hasła są wyłączone, a wszystkie połączenia przychodzą z `10.10.10.1`, więc blokada odcięłaby mnie samego
 - **Brak ambicji co do wymiany sprzętu** przy kilku godzinach dziennie użytku oszczędność byłaby minimalna
 
 ## Problemy i rozwiązania
