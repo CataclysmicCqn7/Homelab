@@ -107,19 +107,33 @@ iptables -S | grep vmbr1
 iptables -t nat -S | grep 10.10.10
 ```
 
+## Krok 6: szablon Ubuntu z cloud-init (2026-12-26)
+
+- Szablon 9000 `ubuntu-2604-template` na SSD, tworzony skryptem: [create-template.sh](create-template.sh)
+- Oficjalny obraz Ubuntu Server 26.04 LTS, suma SHA256 sprawdzana w skrypcie
+- 2 rdzenie, 2 GB RAM, 20 GB dysku, sieć `vmbr1`, DNS `1.1.1.1`
+- Użytkownik `mikolaj`, logowanie tylko kluczem SSH (ed25519 z hasłem), na serwerze leży wyłącznie klucz publiczny
+
+```bash
+scp create-template.sh root@192.168.1.200:/root/   # na głównym PC
+bash /root/create-template.sh                      # na Proxmoxie
+```
+
 ## Decyzje
 
 - **Bez lokalnego LLM**, bo X5670 nie ma AVX
 - **VT-d bez zmian**, bo nie planuję przekazywania urządzeń do VM
 - **Aktualizacja przez SSH, nie przez panel**, ponieważ restart panelu może przerwać sesję
-- **SMT zostaje włączone mimo L1TF (CVE-2018-3646)**, bo uruchamiam tylko własne VM, a wyłączenie zabrałoby połowę dostępnych wątków
-- **LVM-thin zamiast zwykłego LVM na SSD**, bo daje snapshoty i szybkie klonowanie z szablonu
-- **5% grupy `ssd` wolne**, bo przepełniona pula może uszkodzić maszyny, a zapas pozwala ją powiększyć
-- **Osobna sieć na lab**, bo własny DHCP i symulacje ataków nie mogą wpływać na sieć domową
-- **Bridge zamiast VLAN-u**, bo nie wymaga zarządzalnego switcha
-- **NAT na Proxmoxie**, bo na routerze nic nie trzeba zmieniać ani otwierać
-- **IPv6 wyłączone na `vmbr1`**, bo reguły iptables dotyczą tylko IPv4 i lab mógłby je ominąć
-- **Brak ambicji co do wymiany sprzętu**, ponieważ przy kilku godzinach dziennie użytku oszczędność byłaby minimalna
+- **SMT zostaje włączone mimo L1TF (CVE-2018-3646)**, uruchamiam tylko własne VM, a wyłączenie zabrałoby połowę wątków
+- **LVM-thin zamiast zwykłego LVM na SSD** daje snapshoty i szybkie klonowanie z szablonu
+- **5% grupy `ssd` wolne** - przepełniona pula może uszkodzić maszyny, a zapas pozwala ją powiększyć
+- **Osobna sieć na lab**, bo własny DHCP i symulacje ataków nie mogą wpływać na sieć główną
+- **Bridge zamiast VLAN-u**
+- **NAT na Proxmoxie**
+- **IPv6 wyłączone na `vmbr1`**, bo reguły iptables dotyczą tylko IPv4
+- **Szablon z cloud-init zamiast instalacji z ISO**
+- **Klucz SSH zamiast hasła**
+- **Brak ambicji co do wymiany sprzętu** przy kilku godzinach dziennie użytku oszczędność byłaby minimalna
 
 ## Problemy i rozwiązania
 
@@ -158,7 +172,7 @@ iptables -t nat -S | grep 10.10.10
 
 - **Objaw:** logi jądra z bieżącego startu mają datę 13 kwietnia zamiast 25 grudnia
 - **Przyczyna:** prawdopodobnie zegar sprzętowy wyzerowany przy wymianie baterii CMOS
-- **Dlaczego ważne:** błędny czas psuje certyfikaty, harmonogram backupów i Kerberosa w AD (etap 2)
+- **Dlaczego ważne:** błędny czas psuje certyfikaty
 - **Sprawdzenie:** `timedatectl`, `hwclock --show`
 - **Poprawka:** ustawiony poprawny czas
 - **Weryfikacja:** zegar sprzętowy zgodny z systemowym, NTP aktywne, `System clock synchronized: yes`
@@ -166,8 +180,8 @@ iptables -t nat -S | grep 10.10.10
 ### SSH do KubeLab1 odrzuca poprawne hasło - solved
 
 - **Objaw:** `Permission denied (publickey,password)`, mimo że to samo hasło działa w konsoli Proxmoxa
-- **Przyczyna:** konsola Proxmoxa w przeglądarce pomija Shift, więc hasło zapisało się inaczej, niż było wpisywane
-- **Poprawka:** hasło zostaje bez zmian, przez SSH wpisuję je w zapisanej postaci. Docelowo logowanie kluczem SSH
+- **Przyczyna:** konsola Proxmoxa w przeglądarce pomija Shift, więc hasło zapisało się inaczej
+- **Poprawka:** hasło zostaje bez zmian, przez SSH wpisuję je w zapisanej postaci, docelowo logowanie kluczem SSH
 
 ### Brak sudo w KubeLab1 - solved
 
