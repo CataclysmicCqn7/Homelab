@@ -92,7 +92,6 @@ qm set 100 --scsi0 ssd:vm-100-disk-0,iothread=1,discard=on,ssd=1
 - Router: Orange FunBox 6, DHCP rozdaje `192.168.1.10–150`, więc stały adres serwera `192.168.1.200` nie koliduje
 - Ostrzeżenie `bridge-fd: value of out range "0"` można zignorować, `vmbr0` ma tę samą wartość od instalacji
 - TODO: `KubeLab1` ma `192.168.1.32` z DHCP, ustawić stały adres
-- TODO: sprawdzić izolację z pierwszej maszyny w `vmbr1`
 
 ```bash
 cp -a /etc/network/interfaces /root/interfaces.bak
@@ -119,12 +118,31 @@ scp create-template.sh root@192.168.1.200:/root/   # na głównym PC
 bash /root/create-template.sh                      # na Proxmoxie
 ```
 
+## Krok 7: pierwsza maszyna i test izolacji (2026-12-26)
+
+- Klon szablonu: VM 110 `test1`, adres `10.10.10.50`
+- Połączenie z PC przez Proxmoxa: `ssh -J root@192.168.1.200 mikolaj@10.10.10.50`
+
+| Test z `test1` | Wynik |
+|---|---|
+| ping `1.1.1.1` | działa |
+| DNS (`getent hosts archive.ubuntu.com`) | działa |
+| ping i HTTP do FunBoxa `192.168.1.1` | zablokowane |
+| panel Proxmoxa `192.168.1.200:8006` | zablokowany |
+| panel Proxmoxa `10.10.10.1:8006` | zablokowany |
+
+```bash
+qm clone 9000 110 --name test1
+qm set 110 --ipconfig0 ip=10.10.10.50/24,gw=10.10.10.1
+qm start 110
+```
+
 ## Decyzje
 
 - **Bez lokalnego LLM**, bo X5670 nie ma AVX
 - **VT-d bez zmian**, bo nie planuję przekazywania urządzeń do VM
 - **Aktualizacja przez SSH, nie przez panel**, ponieważ restart panelu może przerwać sesję
-- **SMT zostaje włączone mimo L1TF (CVE-2018-3646)**, uruchamiam tylko własne VM, a wyłączenie zabrałoby połowę wątków
+- **SMT zostaje włączone mimo L1TF (CVE-2018-3646)**, uruchamiam tylko własne VM'y, a wyłączenie zabrałoby połowę wątków
 - **LVM-thin zamiast zwykłego LVM na SSD** daje snapshoty i szybkie klonowanie z szablonu
 - **5% grupy `ssd` wolne** - przepełniona pula może uszkodzić maszyny, a zapas pozwala ją powiększyć
 - **Osobna sieć na lab**, bo własny DHCP i symulacje ataków nie mogą wpływać na sieć główną
