@@ -62,12 +62,34 @@ ls -l /dev/kvm
 dmesg | grep -iE 'kvm|vmx'
 ```
 
+## Krok 3: pobór prądu i zdalne włączanie (2026-12-26)
+
+- Pobór: ok. 120 W przy lekkiej pracy, 210 W podczas Memtesta
+- Koszt: ok. 7 zł/mies. przy 4 h dziennie i 120 W (stawka nocna 0,4873 zł/kWh)
+- Wake-on-LAN włączony w BIOS-ie: Remote Wake Up → Enable
+- Karta sieciowa gotowa na Wake-on-LAN: `ethtool nic0 | grep -i wake` → `Wake-on: g`
+- TODO: Low Power Mode w BIOS-ie ma być wyłączone, potem test włączenia serwera z PC
+
+## Krok 4: SSD na maszyny wirtualne (2026-12-26)
+
+- Storage `ssd` zmieniony ze zwykłego LVM na LVM-thin, pula `data` ok. 434 GB, 5% grupy zostawione wolne
+- TODO: przeniesienie `KubeLab1` na SSD
+
+```bash
+pvesm remove ssd
+lvcreate --type thin-pool -l 95%FREE --poolmetadatasize 4G -n data ssd
+pvesm add lvmthin ssd --vgname ssd --thinpool data --content images,rootdir
+```
+
 ## Decyzje
 
 - **Bez lokalnego LLM**, bo X5670 nie ma AVX.
 - **VT-d bez zmian**, bo nie planuję przekazywania urządzeń do VM.
 - **Aktualizacja przez SSH, nie przez panel**, ponieważ restart panelu może przerwać sesję.
 - **SMT zostaje włączone mimo L1TF (CVE-2018-3646)**, bo uruchamiam tylko własne VM, a wyłączenie zabrałoby połowę dostępnych wątków.
+- **LVM-thin zamiast zwykłego LVM na SSD**, bo daje snapshoty i szybkie klonowanie z szablonu.
+- **5% grupy `ssd` wolne**, bo przepełniona pula może uszkodzić maszyny, a zapas pozwala ją powiększyć.
+- **Serwer włączany tylko na czas nauki, bez wymiany sprzętu**, bo przy kilku godzinach dziennie oszczędność byłaby minimalna.
 
 ## Problemy i rozwiązania
 
@@ -92,12 +114,15 @@ dmesg | grep -iE 'kvm|vmx'
 - **Trop:** według instrukcji serwisowej T7500 stałe światło diod 3 i 4 podczas startu oznacza konfigurację pamięci albo jej awarię
 - **Przyczyna:** nieustalona
 - **Do sprawdzenia:**
-  - [x] czy problem wraca po wymianie baterii CMOS
+  - [x] czy problem wraca po wymianie baterii CMOS: tak, nadal czasami
   - [x] błędy pamięci w logach z bieżącego startu: brak, sterownik `i7core_edac` załadowany, nie nie wyklucza to problemu, bo diody świecą przed startem systemu.
   - [x] błędy sprzętowe w logach z poprzednich startów (`journalctl | grep -iE 'hardware error|machine check'`): brak
   - [x] system widzi wszystkie kości: 6 × 8 GB, sloty DIMM 1–6, ECC (`dmidecode -t memory`)
-  - [x] wyjęcie i ponowne włożenie kości RAM
-  - [ ] pełny test Memtest86+
+  - [x] wyjęcie i ponowne włożenie kości RAM: nie pomogło, diody nadal czasami się świecą
+  - [x] pełny test Memtest86+ (noc 25/26.12): zaliczony, 0 błędów
+  - [ ] czy serwer się zawiesza, czy diody tylko świecą przez chwilę; start zimny czy restart
+  - [x] wersja BIOS-u: A16 (`dmidecode -s bios-version`)
+  - [ ] start z połową kości, potem z drugą połową
 
 ### Zły zegar po starcie - solved
 
@@ -108,7 +133,7 @@ dmesg | grep -iE 'kvm|vmx'
 - **Poprawka:** ustawiony poprawny czas
 - **Weryfikacja:** zegar sprzętowy zgodny z systemowym, NTP aktywne, `System clock synchronized: yes`
 
-## Sieć labu (propozycja, niewdrożona)
+## Sieć labu - propozycja, niewdrożona
 
 - `vmbr0` (`192.168.1.0/24`) bez zmian: Proxmox i `KubeLab1`
 - nowy `vmbr1` (`10.10.10.0/24`) tylko wewnątrz serwera, internet przez NAT, blokada ruchu do sieci domowej
@@ -116,13 +141,13 @@ dmesg | grep -iE 'kvm|vmx'
 - Router: Orange FunBox 6
 - DHCP na routerze rozdaje `192.168.1.10–150`, więc stały adres serwera `192.168.1.200` nie koliduje
 
-## Checklista po etapie
+## Checklist
 
 - [ ] README etapu wg szablonu, z sekcją „Problemy i rozwiązania”
 - [ ] Schemat w `docs/` i link do niego w README
 - [ ] Pliki konfiguracyjne i skrypty w repo
 - [ ] Skan `gitleaks` bez znalezisk, `.env` w `.gitignore`
 - [ ] Zrzuty ekranu efektów, z zamazanymi danymi
-- [ ] Główne README repo zaktualizowane (stan etapów)
+- [ ] Główne README repo zaktualizowane
 - [ ] Wpis w CV i ewentualnie post na LinkedIn
 - [ ] 2–3 zdania na rozmowę: co zbudowałem, jaki problem rozwiązałem
