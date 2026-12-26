@@ -73,12 +73,16 @@ dmesg | grep -iE 'kvm|vmx'
 ## Krok 4: SSD na maszyny wirtualne (2026-12-26)
 
 - Storage `ssd` zmieniony ze zwykłego LVM na LVM-thin, pula `data` ok. 434 GB, 5% grupy zostawione wolne
-- TODO: przeniesienie `KubeLab1` na SSD
+- `KubeLab1` przeniesiony na SSD: węzeł `Ready`, wszystkie pody działają. TRIM włączony (`discard=on` i `fstrim.timer` w maszynie)
+- Stara kopia dysku zostaje na HDD jako `unused0`. TODO: usunąć po kilku dniach poprawnej pracy
 
 ```bash
 pvesm remove ssd
 lvcreate --type thin-pool -l 95%FREE --poolmetadatasize 4G -n data ssd
 pvesm add lvmthin ssd --vgname ssd --thinpool data --content images,rootdir
+
+qm disk move 100 scsi0 ssd
+qm set 100 --scsi0 ssd:vm-100-disk-0,iothread=1,discard=on,ssd=1
 ```
 
 ## Decyzje
@@ -133,12 +137,26 @@ pvesm add lvmthin ssd --vgname ssd --thinpool data --content images,rootdir
 - **Poprawka:** ustawiony poprawny czas
 - **Weryfikacja:** zegar sprzętowy zgodny z systemowym, NTP aktywne, `System clock synchronized: yes`
 
+### SSH do KubeLab1 odrzuca poprawne hasło - solved
+
+- **Objaw:** `Permission denied (publickey,password)`, mimo że to samo hasło działa w konsoli Proxmoxa
+- **Przyczyna:** konsola Proxmoxa w przeglądarce pomija Shift, więc hasło zapisało się inaczej, niż było wpisywane
+- **Poprawka:** hasło zostaje bez zmian, przez SSH wpisuję je w zapisanej postaci. Docelowo logowanie kluczem SSH
+
+### Brak sudo w KubeLab1 - solved
+
+- **Objaw:** `user is not in the sudoers file`
+- **Przyczyna:** Debian nie dodaje użytkownika do grupy `sudo`, jeśli przy instalacji ustawiono hasło roota
+- **Poprawka:** `usermod -aG sudo user` jako root, potem ponowne logowanie
+- **Weryfikacja:** `sudo k3s kubectl get nodes` działa
+
 ## Sieć labu - propozycja, niewdrożona
 
 - `vmbr0` (`192.168.1.0/24`) bez zmian: Proxmox i `KubeLab1`
 - nowy `vmbr1` (`10.10.10.0/24`) tylko wewnątrz serwera, internet przez NAT, blokada ruchu do sieci domowej
 - Dlaczego: póżniejszy plan własnego DHCP i symulacji ataków nie mogą wpływać na sieć domową
 - Router: Orange FunBox 6
+- `KubeLab1` ma `192.168.1.32` z DHCP. TODO: ustawić stały adres
 - DHCP na routerze rozdaje `192.168.1.10–150`, więc stały adres serwera `192.168.1.200` nie koliduje
 
 ## Checklist
