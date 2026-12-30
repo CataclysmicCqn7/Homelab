@@ -16,6 +16,8 @@ Zbudować bazę pod dalsze etapy tak, jak w małej firmie: serwer wirtualizacji,
 | `vmbr0` | sieć domowa: Proxmox i `KubeLab1` |
 | `vmbr1` | sieć labu, istnieje tylko wewnątrz serwera |
 
+![Maszyny i storage w panelu Proxmoxa](../docs/proxmox-panel.png)
+
 ## Co zrobiłem
 
 - **Odizolowana sieć labu** z NAT-em i regułami firewalla: [vmbr1.conf](vmbr1.conf)

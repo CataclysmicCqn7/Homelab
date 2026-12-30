@@ -8,7 +8,7 @@ Domowe laboratorium do nauki administracji, chmury i bezpieczeństwa, zbudowane 
 
 | Etap | Zakres | Stan |
 |---|---|---|
-| [1. Fundament](01-proxmox-linux/README.md) | Proxmox, izolowana sieć, hardening, szablon VM, Tailscale, backupy | na ukończeniu |
+| [1. Fundament](01-proxmox-linux/README.md) | Proxmox, izolowana sieć, hardening, szablon VM, Tailscale, backupy | gotowy |
 | 2. Windows i AD | Windows Server, domena, GPO, DNS, DHCP, Entra ID, PowerShell | planowany |
 | 3. Docker i self-hosting | Docker Compose, reverse proxy, CI/CD, monitoring | planowany |
 | 4. Security | Wazuh, symulacje ataków, własne reguły wykrywania | planowany |

@@ -210,6 +210,7 @@ sudo pvesh create /cluster/backup --schedule 'sun 18:00' --all 1 --exclude 9000 
 - Tailscale działa na Proxmoxie i udostępnia tylko `10.10.10.0/24`, sieć główna zostaje poza zasięgiem
 - Z PC do labu bez pośrednika: `ssh mikolaj@10.10.10.50`
 - Nowa reguła w [vmbr1.conf](vmbr1.conf); lab nie może sam łączyć się z urządzeniami w Tailscale
+- Reguły dostępu są ustawione w panelu Tailscale
 - Na routerze nie ma żadnego otwartego portu
 - Tailscale nie włączy wyłączonego serwera, przed wyjściem z domu trzeba zostawić go uruchomionego
 - **Test spoza domu:** panel Proxmoxa otwiera się na telefonie przez internet komórkowy z włączonym Tailscale
@@ -234,11 +235,11 @@ sudo reboot
 sudo k3s kubectl get nodes -o wide
 ```
 
-## Zostało w etapie 1
+## Do zrobienia przy okazji
 
- * dokończyć krok 11: reguły dostępu w panelu Tailscale
- * sprawdzić README
- * zrzuty ekranu do `docs/`, z zamazanymi danymi
+ * hardening `KubeLab1`, w tym logowanie kluczem SSH
+ * usunąć starą kopię dysku `unused0` i snapshot `przed-stalym-ip`
+ * diody 3 i 4: osadzenie procesora, potem ewentualnie BIOS
 
 ## Decyzje
 
