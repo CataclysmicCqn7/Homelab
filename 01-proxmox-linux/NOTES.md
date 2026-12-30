@@ -4,7 +4,7 @@ Sekcje oznaczone `TODO` są do uzupełnienia albo do sprawdzenia
 
 ## Krok 0: instalacja Proxmoxa
 
-- Proxmox VE zainstalowany na HDD 1 TB, host `cata`
+- Proxmox VE został zainstalowany na HDD 1 TB, host `cata`, potem dodałem 500 gb ssd
 - Pierwsza instalacja wymagała wyłączenia trybu graficznego w terminalu, szczegóły w `Problemy i rozwiązania`
 
 ## Krok 1: stan początkowy (2026-12-25)
@@ -36,23 +36,23 @@ Sekcje oznaczone `TODO` są do uzupełnienia albo do sprawdzenia
 **Komendy**
 
 ```bash
-# na serwerze: pełny wynik zapisany do pliku
+# na serwerze: wynik zapisany
 pveversion; lscpu; free -h; pvesm status; qm list
 lsblk -o NAME,SIZE,ROTA,TYPE,FSTYPE,MOUNTPOINT,MODEL
 smartctl -H -A /dev/sda
 ip -br a; cat /etc/network/interfaces
 ss -tulpn
 
-# na głównym PC: pobranie wyniku
+# na głównym PC: pobranie
 scp root@192.168.1.200:/root/inwentarz.txt .
 ```
 
 ## Krok 2: aktualizacja, bateria CMOS i VT-x (2026-12-25)
 
-- Wymieniona bateria CMOS (CR2032), bo serwer jest stary, leży pod osłoną pamięci RAM, gniazdo `BATTERY`.
+- Wymieniłem baterie CMOS (CR2032), bo serwer jest stary, leży pod osłoną pamięci RAM
 - Włączone VT-x w BIOS-ie
-- Aktualizacja Proxmoxa: `apt update`, `apt full-upgrade`, restart. Kernel 7.0.14-30-pve → 7.0.14-36-pve, pve-manager bez zmian (9.3.1)
-- `KubeLab1` startuje i działa, hasło do systemu zresetowane, VM później do przeniesienia na SSD
+- Aktualizacja Proxmoxa: `apt update`, `apt full-upgrade`, restart, Kernel 7.0.14-30-pve → 7.0.14-36-pve, pve-manager bez zmian (9.3.1)
+- `KubeLab1` startuje i działa, hasło do systemu zresetowane, VM później do przeniesienia na SSD (wykonane)
 
 ```bash
 grep -c vmx /proc/cpuinfo
@@ -63,16 +63,16 @@ dmesg | grep -iE 'kvm|vmx'
 ## Krok 3: pobór prądu i zdalne włączanie (2026-12-26)
 
 - Pobór: ok. 111 - 120 W przy lekkiej pracy, 210 W podczas Memtesta
-- Koszt: ok. 7 zł/mies. przy 4 h dziennie i 115 W (stawka nocna 0,4873 zł/kWh)
-- Wake-on-LAN włączony w BIOS-ie: Remote Wake Up → Enable
+- Koszt: ok. 7 zł/mies. przy 4 h dziennie i 115 W
+- Wake-on-LAN włączony w BIOS-ie: Remote Wake Up -> Enable
 - Wake-on-LAN sprawdzony: serwer włącza się pakietem wysłanym z PC
-- Karta sieciowa gotowa na Wake-on-LAN: `ethtool nic0 | grep -i wake` → `Wake-on: g`
+- Karta sieciowa gotowa na Wake-on-LAN: `ethtool nic0 | grep -i wake` -> `Wake-on: g`
 
 ## Krok 4: SSD na maszyny wirtualne (2026-12-26)
 
-- Storage `ssd` zmieniony ze zwykłego LVM na LVM-thin, pula `data` ok. 440 GB, 5% grupy zostawione wolne
+- Storage `ssd` zmieniony ze zwykłego LVM na LVM-thin, pula `data` ok. 440 GB, 5% grupy zostawiłem wolne
 - `KubeLab1` przeniesiony na SSD; węzeł `Ready`, wszystkie pody działaja
-- Stara kopia dysku zostaje na HDD jako `unused0`. TODO: usunąć po kilku dniach poprawnej pracy
+- Stara kopia dysku zostaje na HDD jako `unused0`
 
 ```bash
 pvesm remove ssd
@@ -91,8 +91,7 @@ qm set 100 --scsi0 ssd:vm-100-disk-0,iothread=1,discard=on,ssd=1
 - Plan adresów: `.1` Proxmox, `.10` kontroler domeny, `.20` Docker, `.30` Wazuh, `.100–.199` DHCP
 - Maszyny w labie potrzebują zewnętrznego DNS (np. `1.1.1.1`), ping do `10.10.10.1` celowo nie działa
 - Router: Orange FunBox 6, DHCP rozdaje `192.168.1.10–150`, więc stały adres serwera `192.168.1.200` nie koliduje
-- Ostrzeżenie `bridge-fd: value of out range "0"` można zignorować, `vmbr0` ma tę samą wartość od instalacji
-- TODO: `KubeLab1` ma `192.168.1.32` z DHCP, ustawić stały adres
+- `KubeLab1` ma stały adres `192.168.1.201`, poza zakresem DHCP. Siecią zarządza tam NetworkManager, więc zmiany robi się przez `nmcli`, a nie w `/etc/network/interfaces`
 
 ```bash
 cp -a /etc/network/interfaces /root/interfaces.bak
@@ -164,7 +163,7 @@ Skrypt: [harden-proxmox.sh](harden-proxmox.sh)
 | logowanie hasłem przez SSH | włączone | wyłączone, tylko klucz |
 | konto do pracy | `root` | `mikolaj` z kluczem i `sudo` |
 | port 111 (`rpcbind`) | otwarty | wyłączony |
-| zgadywanie haseł (SSH i panel) | bez ograniczeń | `fail2ban`: 5 błędów w 10 min = blokada na 1 h |
+| zgadywanie haseł | bez ograniczeń | `fail2ban`: 5 błędów w 10 min = blokada na 1 h |
 | logowanie do panelu | samo hasło | hasło i kod TOTP dla `root@pam` |
 
 - Klucze zapasowe do 2FA są w menedżerze haseł
@@ -187,9 +186,9 @@ sudo fail2ban-client status
 - **Test odtworzenia:** maszyna `test1` usunięta i odtworzona z backupu w 1 min 10 s
 - Backup nie obejmuje snapshotów, zapisuje tylko bieżący stan maszyny
 - Po odtworzeniu działa SSH i `ufw` z tymi samymi regułami
-- **Kopia poza serwerem:** na głównym PC, dysk `D:`, sumy SHA-256 zgodne z oryginałami, kopiowana ręcznie raz w tygodniu i przed większymi zmianami
+- **Kopia poza serwerem:** na głównym PC, dysk `D:`, sumy SHA-256 jest zgodna z oryginałami, do kopiowana ręcznie raz w tygodniu
 - **Harmonogram:** niedziela 18:00, wszystkie maszyny oprócz szablonu 9000, zostają 3 ostatnie kopie, pominięty backup rusza po włączeniu serwera
-- Backupy zawierają całe dyski maszyn, więc nigdy nie trafiają do repo
+- Backupy nigdy do repo!
 
 ```bash
 sudo vzdump 100 110 --storage local --mode snapshot --compress zstd
@@ -207,8 +206,8 @@ sudo pvesh create /cluster/backup --schedule 'sun 18:00' --all 1 --exclude 9000 
 
 ## Krok 11: zdalny dostęp przez Tailscale (2026-12-30)
 
-- Skrypt: [setup-tailscale.sh](setup-tailscale.sh), reguły dostępu: [tailscale-policy.hujson](tailscale-policy.hujson)
-- Tailscale działa na Proxmoxie i udostępnia tylko `10.10.10.0/24`, sieć domowa zostaje poza zasięgiem
+- Skrypt: [setup-tailscale.sh](setup-tailscale.sh), reguły dostępu; [tailscale-policy.hujson](tailscale-policy.hujson)
+- Tailscale działa na Proxmoxie i udostępnia tylko `10.10.10.0/24`, sieć główna zostaje poza zasięgiem
 - Z PC do labu bez pośrednika: `ssh mikolaj@10.10.10.50`
 - Nowa reguła w [vmbr1.conf](vmbr1.conf); lab nie może sam łączyć się z urządzeniami w Tailscale
 - Na routerze nie ma żadnego otwartego portu
@@ -221,11 +220,25 @@ sudo bash setup-tailscale.sh                               # na Proxmoxie
 sudo tailscale up --advertise-routes=10.10.10.0/24 --accept-dns=false
 ```
 
+## Krok 12: stały adres KubeLab1 (2026-12-30)
+
+- Zmiana z `192.168.1.32` (DHCP) na `192.168.1.201`, Kubernetes wstał poprawnie z nowym adresem
+- Dlaczego: węzeł Kubernetesa jest zarejestrowany pod konkretnym adresem, a DHCP mógłby go zmienić
+
+```bash
+sudo qm snapshot 100 przed-stalym-ip   # na Proxmoxie
+sudo nmcli connection modify "Wired connection 1" \
+  ipv4.method manual ipv4.addresses 192.168.1.201/24 \
+  ipv4.gateway 192.168.1.1 ipv4.dns 192.168.1.1
+sudo reboot
+sudo k3s kubectl get nodes -o wide
+```
+
 ## Zostało w etapie 1
 
- * stały adres dla `KubeLab1`
  * dokończyć krok 11: reguły dostępu w panelu Tailscale
- * README, schemat w `docs/`, skan `gitleaks`
+ * sprawdzić README i dorysować schemat w `docs/`
+ * skan `gitleaks` przed pierwszym pushem
 
 ## Decyzje
 
@@ -244,11 +257,11 @@ sudo tailscale up --advertise-routes=10.10.10.0/24 --accept-dns=false
 - **SSH w labie tylko z Proxmoxa**, bo przejęta maszyna nie zaloguje się wtedy na sąsiednie
 - **Własne konto z `sudo` zamiast roota**, bo w logach widać, kto co zrobił, a atakujący nie zna z góry nazwy konta
 - **Aktualizacje Proxmoxa ręcznie**, bo mogą zmienić jądro albo wymagać restartu
-- **Backup na HDD i na głównym PC**, bo awaria jednego dysku ani całego serwera nie zabierze wtedy obu kopii
-- **Szablon poza backupem**, bo odtwarza go skrypt z repo
-- **Tailscale zamiast przekierowania portów**, bo panel i SSH nie są wtedy widoczne z internetu
-- **Tailscale zamiast ręcznego WireGuarda**, bo WireGuard wymagałby otwartego portu na routerze albo serwera VPS
-- **Udostępniony tylko lab, bez sieci domowej**, bo zdalnie nie potrzebuję domowych urządzeń
+- **Backup na HDD i na głównym PC** żeby awaria jednego dysku ani całego serwera nie zabierze wtedy obu kopii
+- **Szablon poza backupem**, gdyż odtwarza go skrypt z repo
+- **Tailscale zamiast przekierowania portów**, aby panel i SSH nie byłyby widoczne z internetu
+- **Tailscale zamiast ręcznego WireGuarda**, WireGuard wymagałby otwartego portu na routerze albo serwera VPS
+- **Udostępniony tylko lab, bez sieci domowej**, ponieważ zdalnie nie potrzebuję domowych urządzeń
 - **Brak ambicji co do wymiany sprzętu** przy kilku godzinach dziennie użytku oszczędność byłaby minimalna
 
 ## Problemy i rozwiązania
@@ -309,7 +322,7 @@ sudo tailscale up --advertise-routes=10.10.10.0/24 --accept-dns=false
 
 - **Objaw:** `Permission denied (publickey,password)`, mimo że to samo hasło działa w konsoli Proxmoxa
 - **Przyczyna:** konsola Proxmoxa w przeglądarce pomija Shift, więc hasło zapisało się inaczej
-- **Poprawka:** hasło zostaje bez zmian, przez SSH wpisuję je w zapisanej postaci, docelowo logowanie kluczem SSH
+- **Poprawka:** nowe hasło ustawione przez SSH, gdzie klawiatura działa poprawnie. Docelowo logowanie kluczem SSH
 
 ### Brak sudo w KubeLab1 - solved
 
