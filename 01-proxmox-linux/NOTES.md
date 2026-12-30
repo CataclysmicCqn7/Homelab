@@ -65,6 +65,7 @@ dmesg | grep -iE 'kvm|vmx'
 - Pobór: ok. 111 - 120 W przy lekkiej pracy, 210 W podczas Memtesta
 - Koszt: ok. 7 zł/mies. przy 4 h dziennie i 115 W (stawka nocna 0,4873 zł/kWh)
 - Wake-on-LAN włączony w BIOS-ie: Remote Wake Up → Enable
+- Wake-on-LAN sprawdzony: serwer włącza się pakietem wysłanym z PC
 - Karta sieciowa gotowa na Wake-on-LAN: `ethtool nic0 | grep -i wake` → `Wake-on: g`
 
 ## Krok 4: SSD na maszyny wirtualne (2026-12-26)
@@ -153,19 +154,35 @@ Skrypt: [bootstrap.sh](bootstrap.sh)
 - Automatyczne poprawki bezpieczeństwa: `unattended-upgrades`
 - `qemu-guest-agent` działa: `qm agent 110 ping`
 
-## Krok 9: hardening Proxmoxa (w trakcie)
+## Krok 9: hardening Proxmoxa (2026-12-30)
 
-- Zrobione: konto `mikolaj` z kluczem SSH i `sudo`, przejście do labu działa: `ssh -J mikolaj@192.168.1.200 mikolaj@10.10.10.50`
-- Porty widoczne z sieci domowej „przed”: 22, 111, 3128, 8006
-- TODO: po starcie serwera sprawdzić, czy `vmbr1` i reguły wróciły: `ip -br a`, `iptables -S | grep vmbr1`
-- TODO: wyłączyć roota i hasła w SSH
-- TODO: wyłączyć `rpcbind` (port 111)
-- TODO: `fail2ban` dla SSH i panelu
-- TODO: 2FA do panelu
+Skrypt: [harden-proxmox.sh](harden-proxmox.sh)
+
+| Ustawienie | Przed | Po |
+|---|---|---|
+| logowanie roota przez SSH | hasłem | wyłączone |
+| logowanie hasłem przez SSH | włączone | wyłączone, tylko klucz |
+| konto do pracy | `root` | `mikolaj` z kluczem i `sudo` |
+| port 111 (`rpcbind`) | otwarty | wyłączony |
+| zgadywanie haseł (SSH i panel) | bez ograniczeń | `fail2ban`: 5 błędów w 10 min = blokada na 1 h |
+| logowanie do panelu | samo hasło | hasło i kod TOTP dla `root@pam` |
+
+- Klucze zapasowe do 2FA są w menedżerze haseł
+- `vmbr1` i reguły firewalla wracają same po restarcie serwera
+- Połączenie z labem: `ssh -J mikolaj@192.168.1.200 mikolaj@10.10.10.50`
+- Odblokowanie adresu w `fail2ban`: `sudo fail2ban-client unban --all`
+
+```bash
+scp harden-proxmox.sh mikolaj@192.168.1.200:   # na głównym PC
+sudo bash harden-proxmox.sh                    # na Proxmoxie, z konta mikolaj
+
+# weryfikacja
+sudo ss -tulpn | grep -vE '127.0.0.1|\[::1\]'
+sudo fail2ban-client status
+```
 
 ## Zostało w etapie 1
 
- * dokończyć krok 9
  * stały adres dla `KubeLab1`
  * zdalny dostęp przez Tailscale
  * backupy z testem odtworzenia, najważniejsze także poza serwerem
@@ -186,6 +203,8 @@ Skrypt: [bootstrap.sh](bootstrap.sh)
 - **Szablon z cloud-init zamiast instalacji z ISO**
 - **Klucz SSH zamiast hasła**
 - **SSH w labie tylko z Proxmoxa**, bo przejęta maszyna nie zaloguje się wtedy na sąsiednie
+- **Własne konto z `sudo` zamiast roota**, bo w logach widać, kto co zrobił, a atakujący nie zna z góry nazwy konta
+- **Aktualizacje Proxmoxa ręcznie**, bo mogą zmienić jądro albo wymagać restartu
 - **Brak ambicji co do wymiany sprzętu** przy kilku godzinach dziennie użytku oszczędność byłaby minimalna
 
 ## Problemy i rozwiązania
@@ -220,6 +239,18 @@ Skrypt: [bootstrap.sh](bootstrap.sh)
   x czy serwer się zawiesza, czy diody tylko świecą przez chwilę; start zimny czy restart - restart i zminy start
   x wersja BIOS-u: A16 (`dmidecode -s bios-version`)
   x start z połową kości, potem z drugą połową - problem nadal istnieje
+- **Obserwacja:** po wyłączeniu zawieszonego serwera przyciskiem sam włącza się jeszcze na około sekundę
+- **Możliwa przyczyna: BIOS A16.** Inni właściciele T7500 i T5500 opisują to samo (diody 3 i 4, kilka–kilkanaście prób startu) po aktualizacji z A09 do A12–A18. Kilku z nich pomógł powrót do A09
+  - https://www.dell.com/community/Desktops-General-Read-Only/T7500-precision-Desktop-startup-problem-after-Bios-update-to-A16/td-p/4579262
+  - https://www.dell.com/community/Precision-Fixed-Workstations/Precision-T7500-BIOS-reboot-problem-is-preserved-in-new-A17/td-p/6135817
+- **Test bez dotykania:** serwer stoi na diodach i sam się nie restartuje, więc zachowuje się inaczej niż w opisach problemu z BIOS-em. Bardziej prawdopodobne: połączenia zasilania, zasilacz, osadzenie procesora albo płyta
+- **Przycisk zasilania podczas zawieszenia:** zielony, nie miga. Według instrukcji to normalny stan pracy (S0), czyli BIOS już działa i zatrzymuje się na konfiguracji pamięci. Zasilacz mniej prawdopodobny
+- **5 minut bez prądu:** nie pomogło, nadal diody 3 i 4
+- **Każda kość osobno w slocie DIMM 1:** zachowanie takie samo, więc kości RAM są praktycznie wykluczone. Zostają procesor i jego osadzenie, płyta albo BIOS
+- DIMM 1 to slot najdalej od procesora, sloty 1–3 zapełnia się przed 4–6
+- TODO: ponowne osadzenie procesora, jeśli jedna kość nie pomoże
+- TODO: docisnąć wtyczki `POWER1` i `POWER_CPU1` na płycie, sprawdzić przycisk testu zasilacza
+- TODO: zdecydować o powrocie do BIOS-u A09
 
 ### Zły zegar po starcie - solved
 
