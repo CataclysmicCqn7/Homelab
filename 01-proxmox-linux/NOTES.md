@@ -181,11 +181,34 @@ sudo ss -tulpn | grep -vE '127.0.0.1|\[::1\]'
 sudo fail2ban-client status
 ```
 
+## Krok 10: backupy (2026-12-30)
+
+- Backup na HDD serwera (storage `local`), maszyny są na SSD: `KubeLab1` 5,5 GB, `test1` 1,4 GB
+- **Test odtworzenia:** maszyna `test1` usunięta i odtworzona z backupu w 1 min 10 s
+- Backup nie obejmuje snapshotów, zapisuje tylko bieżący stan maszyny
+- Po odtworzeniu działa SSH i `ufw` z tymi samymi regułami
+- **Kopia poza serwerem:** główny PC, dysk `D:`, sumy SHA-256 zgodne z oryginałami. Kopiowana ręcznie raz w tygodniu i przed większymi zmianami
+- **Harmonogram:** niedziela 18:00, wszystkie maszyny oprócz szablonu 9000, zostają 3 ostatnie kopie, pominięty backup rusza po włączeniu serwera
+- Backupy zawierają całe dyski maszyn (hasła, klucze), więc nigdy nie trafiają do repo
+
+```bash
+sudo vzdump 100 110 --storage local --mode snapshot --compress zstd
+BK=$(sudo pvesm list local --content backup | awk '/qemu-110-/{print $1}' | sort | tail -1)
+sudo zstd -t "$(sudo pvesm path "$BK")"   # kopia cała?
+sudo qm stop 110 && sudo qm destroy 110
+time sudo qmrestore "$BK" 110 --storage ssd
+sudo qm start 110
+
+# harmonogram
+sudo pvesh create /cluster/backup --schedule 'sun 18:00' --all 1 --exclude 9000 \
+  --storage local --mode snapshot --compress zstd \
+  --prune-backups keep-last=3 --repeat-missed 1 --enabled 1
+```
+
 ## Zostało w etapie 1
 
  * stały adres dla `KubeLab1`
  * zdalny dostęp przez Tailscale
- * backupy z testem odtworzenia, najważniejsze także poza serwerem
  * README, schemat w `docs/`, skan `gitleaks`
 
 ## Decyzje
@@ -205,6 +228,8 @@ sudo fail2ban-client status
 - **SSH w labie tylko z Proxmoxa**, bo przejęta maszyna nie zaloguje się wtedy na sąsiednie
 - **Własne konto z `sudo` zamiast roota**, bo w logach widać, kto co zrobił, a atakujący nie zna z góry nazwy konta
 - **Aktualizacje Proxmoxa ręcznie**, bo mogą zmienić jądro albo wymagać restartu
+- **Backup na HDD i na głównym PC**, bo awaria jednego dysku ani całego serwera nie zabierze wtedy obu kopii
+- **Szablon poza backupem**, bo odtwarza go skrypt z repo
 - **Brak ambicji co do wymiany sprzętu** przy kilku godzinach dziennie użytku oszczędność byłaby minimalna
 
 ## Problemy i rozwiązania
