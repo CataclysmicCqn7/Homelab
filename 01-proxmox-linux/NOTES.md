@@ -237,8 +237,8 @@ sudo k3s kubectl get nodes -o wide
 ## Zostało w etapie 1
 
  * dokończyć krok 11: reguły dostępu w panelu Tailscale
- * sprawdzić README i dorysować schemat w `docs/`
- * skan `gitleaks` przed pierwszym pushem
+ * sprawdzić README
+ * zrzuty ekranu do `docs/`, z zamazanymi danymi
 
 ## Decyzje
 

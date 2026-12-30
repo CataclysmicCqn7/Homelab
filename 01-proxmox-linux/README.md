@@ -6,29 +6,7 @@ Zbudować bazę pod dalsze etapy tak, jak w małej firmie: serwer wirtualizacji,
 
 ## Architektura
 
-```mermaid
-flowchart TB
-    net((Internet))
-    phone[Telefon / laptop poza domem]
-    router[FunBox 6<br/>192.168.1.1<br/>brak otwartych portów]
-    pc[Główny PC<br/>druga kopia backupów]
-
-    subgraph t7500[Dell Precision T7500]
-        pve[Proxmox VE 9<br/>192.168.1.200]
-        kube[KubeLab1<br/>192.168.1.201<br/>k3s, Prometheus, Grafana]
-        subgraph lab[vmbr1: sieć labu 10.10.10.0/24]
-            test1[test1<br/>10.10.10.50<br/>Ubuntu 26.04]
-        end
-    end
-
-    net --- router
-    router --- pc
-    router ---|vmbr0| pve
-    router ---|vmbr0| kube
-    pve ---|NAT i firewall| lab
-    phone -. Tailscale .-> pve
-    pc -. Tailscale .-> pve
-```
+![Schemat sieci, maszyn i backupów](../docs/diagram.png)
 
 | Element | Opis |
 |---|---|

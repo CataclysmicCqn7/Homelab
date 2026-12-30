@@ -2,6 +2,8 @@
 
 Domowe laboratorium do nauki administracji, chmury i bezpieczeństwa, zbudowane na Dell Precision T7500 z Proxmox VE. Każdy etap ma opis, decyzje, napotkane problemy i pliki konfiguracyjne.
 
+![Schemat homelabu](docs/diagram.png)
+
 ## Etapy
 
 | Etap | Zakres | Stan |
