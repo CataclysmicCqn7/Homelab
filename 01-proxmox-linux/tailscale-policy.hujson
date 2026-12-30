@@ -1,0 +1,11 @@
+// Reguly dostepu Tailscale: panel administracyjny -> Access controls
+// Wszystko, czego tu nie ma, jest zablokowane.
+{
+	"grants": [
+		// kazdy uzytkownik widzi tylko wlasne urzadzenia
+		{"src": ["autogroup:member"], "dst": ["autogroup:self"], "ip": ["*"]},
+
+		// dostep do sieci labu przez Proxmoxa
+		{"src": ["autogroup:member"], "dst": ["10.10.10.0/24"], "ip": ["*"]},
+	],
+}

@@ -187,9 +187,9 @@ sudo fail2ban-client status
 - **Test odtworzenia:** maszyna `test1` usunięta i odtworzona z backupu w 1 min 10 s
 - Backup nie obejmuje snapshotów, zapisuje tylko bieżący stan maszyny
 - Po odtworzeniu działa SSH i `ufw` z tymi samymi regułami
-- **Kopia poza serwerem:** główny PC, dysk `D:`, sumy SHA-256 zgodne z oryginałami. Kopiowana ręcznie raz w tygodniu i przed większymi zmianami
+- **Kopia poza serwerem:** na głównym PC, dysk `D:`, sumy SHA-256 zgodne z oryginałami, kopiowana ręcznie raz w tygodniu i przed większymi zmianami
 - **Harmonogram:** niedziela 18:00, wszystkie maszyny oprócz szablonu 9000, zostają 3 ostatnie kopie, pominięty backup rusza po włączeniu serwera
-- Backupy zawierają całe dyski maszyn (hasła, klucze), więc nigdy nie trafiają do repo
+- Backupy zawierają całe dyski maszyn, więc nigdy nie trafiają do repo
 
 ```bash
 sudo vzdump 100 110 --storage local --mode snapshot --compress zstd
@@ -205,10 +205,26 @@ sudo pvesh create /cluster/backup --schedule 'sun 18:00' --all 1 --exclude 9000 
   --prune-backups keep-last=3 --repeat-missed 1 --enabled 1
 ```
 
+## Krok 11: zdalny dostęp przez Tailscale (2026-12-30)
+
+- Skrypt: [setup-tailscale.sh](setup-tailscale.sh), reguły dostępu: [tailscale-policy.hujson](tailscale-policy.hujson)
+- Tailscale działa na Proxmoxie i udostępnia tylko `10.10.10.0/24`, sieć domowa zostaje poza zasięgiem
+- Z PC do labu bez pośrednika: `ssh mikolaj@10.10.10.50`
+- Nowa reguła w [vmbr1.conf](vmbr1.conf); lab nie może sam łączyć się z urządzeniami w Tailscale
+- Na routerze nie ma żadnego otwartego portu
+- Tailscale nie włączy wyłączonego serwera, przed wyjściem z domu trzeba zostawić go uruchomionego
+- **Test spoza domu:** panel Proxmoxa otwiera się na telefonie przez internet komórkowy z włączonym Tailscale
+
+```bash
+scp setup-tailscale.sh vmbr1.conf mikolaj@192.168.1.200:   # na głównym PC
+sudo bash setup-tailscale.sh                               # na Proxmoxie
+sudo tailscale up --advertise-routes=10.10.10.0/24 --accept-dns=false
+```
+
 ## Zostało w etapie 1
 
  * stały adres dla `KubeLab1`
- * zdalny dostęp przez Tailscale
+ * dokończyć krok 11: reguły dostępu w panelu Tailscale
  * README, schemat w `docs/`, skan `gitleaks`
 
 ## Decyzje
@@ -230,6 +246,9 @@ sudo pvesh create /cluster/backup --schedule 'sun 18:00' --all 1 --exclude 9000 
 - **Aktualizacje Proxmoxa ręcznie**, bo mogą zmienić jądro albo wymagać restartu
 - **Backup na HDD i na głównym PC**, bo awaria jednego dysku ani całego serwera nie zabierze wtedy obu kopii
 - **Szablon poza backupem**, bo odtwarza go skrypt z repo
+- **Tailscale zamiast przekierowania portów**, bo panel i SSH nie są wtedy widoczne z internetu
+- **Tailscale zamiast ręcznego WireGuarda**, bo WireGuard wymagałby otwartego portu na routerze albo serwera VPS
+- **Udostępniony tylko lab, bez sieci domowej**, bo zdalnie nie potrzebuję domowych urządzeń
 - **Brak ambicji co do wymiany sprzętu** przy kilku godzinach dziennie użytku oszczędność byłaby minimalna
 
 ## Problemy i rozwiązania
